@@ -262,9 +262,13 @@
   <div class="card">
     <h2>2. Select Firmware</h2>
     <div class="product-buttons">
-      <button class="product-btn" id="btnHexCubes" onclick="selectProduct('HexCubes')">HexCubes</button>
-      <button class="product-btn" id="btnHexPanels" onclick="selectProduct('HexPanels')">HexPanels</button>
-      <button class="product-btn" id="btnHexPanelOld" onclick="selectProduct('HexPanelOld')">HexPanelOld</button>
+      <!-- data-product must match WLED_PRODUCT_NAME / the firmware/<name>-<chip>.bin
+           written by the sync step in .github/workflows/wled-ci.yml -->
+      <button class="product-btn" data-product="HexCubes" onclick="selectProduct('HexCubes')">HexCubes</button>
+      <button class="product-btn" data-product="HexPanels" onclick="selectProduct('HexPanels')">HexPanels</button>
+      <button class="product-btn" data-product="HexPanelOld" onclick="selectProduct('HexPanelOld')">HexPanelOld</button>
+      <button class="product-btn" data-product="NeonSmithPod" onclick="selectProduct('NeonSmithPod')">NeonSmith Pod</button>
+      <button class="product-btn" data-product="MedallionBrain" onclick="selectProduct('MedallionBrain')">Medallion Brain</button>
     </div>
     <div class="firmware-status" id="firmwareStatus">Connect a device and select a product above.</div>
     <div class="divider">or upload manually</div>
@@ -438,9 +442,11 @@
       firmwareData = null;
       firmwareFileName = null;
       document.getElementById("fileName").textContent = "No file selected";
-      document.getElementById("btnHexCubes").classList.toggle("selected", product === "HexCubes");
-      document.getElementById("btnHexPanels").classList.toggle("selected", product === "HexPanels");
-      document.getElementById("btnHexPanelOld").classList.toggle("selected", product === "HexPanelOld");
+      // Driven off the buttons' data-product, so adding a product is one line
+      // of HTML — no matching list to keep in sync here.
+      document.querySelectorAll(".product-btn").forEach(function(btn) {
+        btn.classList.toggle("selected", btn.dataset.product === product);
+      });
       updateFirmwareStatus();
       updateFlashButton();
     };
@@ -464,9 +470,9 @@
       if (!file) return;
       // Manual upload takes over — clear product selection
       selectedProduct = null;
-      document.getElementById("btnHexCubes").classList.remove("selected");
-      document.getElementById("btnHexPanels").classList.remove("selected");
-      document.getElementById("btnHexPanelOld").classList.remove("selected");
+      document.querySelectorAll(".product-btn").forEach(function(btn) {
+        btn.classList.remove("selected");
+      });
       firmwareFileName = file.name;
       document.getElementById("fileName").textContent = file.name + " (" + (file.size / 1024).toFixed(1) + " KB)";
       const reader = new FileReader();
