@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="NeonSmith firmware flasher — flash HexCubes and HexPanels via USB">
+  <meta name="description" content="NeonSmith firmware flasher — flash HexCubes and the Medallion Brain via USB">
   <title>NeonSmith Flasher</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -265,9 +265,6 @@
       <!-- data-product must match WLED_PRODUCT_NAME / the firmware/<name>-<chip>.bin
            written by the sync step in .github/workflows/wled-ci.yml -->
       <button class="product-btn" data-product="HexCubes" onclick="selectProduct('HexCubes')">HexCubes</button>
-      <button class="product-btn" data-product="HexPanels" onclick="selectProduct('HexPanels')">HexPanels</button>
-      <button class="product-btn" data-product="HexPanelOld" onclick="selectProduct('HexPanelOld')">HexPanelOld</button>
-      <button class="product-btn" data-product="NeonSmithPod" onclick="selectProduct('NeonSmithPod')">NeonSmith Pod</button>
       <button class="product-btn" data-product="MedallionBrain" onclick="selectProduct('MedallionBrain')">Medallion Brain</button>
     </div>
     <div class="firmware-status" id="firmwareStatus">Connect a device and select a product above.</div>
@@ -324,7 +321,7 @@
     let isFlashing = false;
     let detectedChip = null;   // "ESP32", "ESP8266", or "ESP32-S3"
     let detectedFlashMB = null; // flash size in MB (e.g. 4, 16)
-    let selectedProduct = null; // "HexCubes" or "HexPanels"
+    let selectedProduct = null; // a data-product value, e.g. "HexCubes"
     let firmwareVersion = null; // from firmware/version.json
 
     // Fetch version info on load (best-effort)
@@ -404,17 +401,30 @@
     }
 
     function updateFlashButton() {
-      const hasPrebuilt = isConnected && detectedChip && selectedProduct;
+      const hasPrebuilt = isConnected && detectedChip && selectedProduct && getFirmwareName();
       const hasManual = isConnected && firmwareData;
       document.getElementById("btnFlash").disabled = !(hasPrebuilt || hasManual) || isFlashing;
     }
 
-    function getFirmwareName() {
+    // Every product is currently built only for the S3-WROOM-1 (16MB flash +
+    // OPI PSRAM); see the sync step in .github/workflows/wled-ci.yml. Other
+    // chips get a clear "not available" instead of a failed download.
+    const PRODUCT_TARGETS = {
+      HexCubes:       ["ESP32-S3-16MB"],
+      MedallionBrain: ["ESP32-S3-16MB"],
+    };
+
+    function getFirmwareTarget() {
       // ESP32-S3 with 16MB+ flash gets the large-flash variant (OPI PSRAM)
-      if (detectedChip === "ESP32-S3" && detectedFlashMB >= 16) {
-        return selectedProduct + "-ESP32-S3-16MB.bin";
-      }
-      return selectedProduct + "-" + detectedChip + ".bin";
+      if (detectedChip === "ESP32-S3" && detectedFlashMB >= 16) return "ESP32-S3-16MB";
+      return detectedChip;
+    }
+
+    // null when the selected product has no build for the connected chip
+    function getFirmwareName() {
+      const target = getFirmwareTarget();
+      const targets = PRODUCT_TARGETS[selectedProduct] || [];
+      return targets.includes(target) ? selectedProduct + "-" + target + ".bin" : null;
     }
 
     function updateFirmwareStatus() {
@@ -422,6 +432,10 @@
       if (firmwareData) {
         el.textContent = "Manual file loaded: " + firmwareFileName;
         el.className = "firmware-status ready";
+      } else if (detectedChip && selectedProduct && !getFirmwareName()) {
+        el.textContent = selectedProduct + " firmware isn't available for this chip (" + detectedChip +
+          (detectedFlashMB ? ", " + detectedFlashMB + "MB" : "") + "). It needs an ESP32-S3 with 16MB flash.";
+        el.className = "firmware-status";
       } else if (detectedChip && selectedProduct) {
         el.textContent = "Will flash: " + getFirmwareName();
         el.className = "firmware-status ready";
@@ -583,7 +597,7 @@
 
     // --------------- Flash ---------------
     window.flashFirmware = async function() {
-      const hasPrebuilt = isConnected && detectedChip && selectedProduct;
+      const hasPrebuilt = isConnected && detectedChip && selectedProduct && getFirmwareName();
       const hasManual = isConnected && firmwareData;
       if ((!hasPrebuilt && !hasManual) || isFlashing) return;
       isFlashing = true;
